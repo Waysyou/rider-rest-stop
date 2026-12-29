@@ -1,0 +1,30 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Check production startup without credentials
+        run: |
+          node server/index.ts --production &
+          app=$!
+          trap 'kill "$app"' EXIT
+          curl --retry 8 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4178/api/config | grep -q '"live":false'
+          curl -fsS http://127.0.0.1:4178/ | grep -q '顺路歇一站'
+          curl -fsSI http://127.0.0.1:4178/ocr-assets/lang/chi_sim.traineddata.gz
